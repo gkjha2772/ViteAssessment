@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ERP Dashboard</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 20px; }
+      .cards { display:flex; gap:16px; margin-bottom:20px; }
+      .card { background:#fff; border-radius:8px; padding:16px; box-shadow:0 2px 6px rgba(0,0,0,0.08); flex:1 }
+      .card h3 { margin:0 0 8px 0; font-size:14px; color:#666 }
+      .card .value { font-size:22px; font-weight:700 }
+      .chart-wrap { background:#fff; padding:16px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.06); }
+      table { width:100%; border-collapse:collapse; margin-top:12px }
+      th,td { padding:8px 6px; border-bottom:1px solid #eee; text-align:left }
+      .no-data { padding:20px; color:#888; }
+    </style>
+  </head>
+  <body>
+    <h1>ERP Dashboard</h1>
+
+    <div class="cards" id="summary-cards">
+      <!-- cards populated by JS -->
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="salesChart" height="100"></canvas>
+      <div id="table-container">
+        <!-- table populated by JS -->
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+      async function fetchData(){
+        const resp = await fetch('/api/dashboard/data/', { credentials: 'include' });
+        if(!resp.ok){
+          document.body.innerHTML = '<p class="no-data">Authentication required or error fetching data.</p>';
+          return;
+        }
+        const data = await resp.json();
+        renderSummary(data.summary);
+        renderChart(data.chart);
+        renderTable(data.table);
+      }
+
+      function renderSummary(s){
+        const container = document.getElementById('summary-cards');
+        container.innerHTML = '';
+        const cards = [
+          {title: 'Total Sales', value: '$' + Number(s.total_sales).toLocaleString()},
+          {title: 'Total Orders', value: s.total_orders},
+          {title: 'Inventory Count', value: s.inventory_count}
+        ];
+        cards.forEach(c=>{
+          const el = document.createElement('div'); el.className='card';
+          el.innerHTML = `<h3>${c.title}</h3><div class="value">${c.value}</div>`;
+          container.appendChild(el);
+        });
+      }
+
+      let chartInstance = null;
+      function renderChart(chart){
+        const ctx = document.getElementById('salesChart').getContext('2d');
+        if(chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: chart.labels,
+            datasets: [{ label: 'Sales', data: chart.values, backgroundColor: '#4f46e5' }]
+          },
+          options: {
+            plugins: { tooltip: { enabled: true } },
+            responsive: true,
+            scales: { y: { beginAtZero:true } }
+          }
+        });
+      }
+
+      function renderTable(rows){
+        const container = document.getElementById('table-container');
+        if(!rows || rows.length===0){
+          container.innerHTML = '<p class="no-data">No records found</p>';
+          return;
+        }
+        let html = '<table><thead><tr><th>Date</th><th>Product</th><th>Category</th><th>Amount</th></tr></thead><tbody>';
+        rows.forEach(r=>{
+          html += `<tr><td>${r.date}</td><td>${r.product}</td><td>${r.category}</td><td>$${Number(r.amount).toLocaleString()}</td></tr>`;
+        });
+        html += '</tbody></table>';
+        container.innerHTML = html;
+      }
+
+      // init
+      fetchData();
+    </script>
+  </body>
+</html>
